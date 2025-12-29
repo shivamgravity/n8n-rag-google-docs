@@ -15,7 +15,7 @@ The objective of this project was to build a zero-cost, local-first RAG architec
 * **Cost-Efficient Stack:** Utilizing entirely free tiers of powerful tools:
     * **Automation:** n8n (Self-hosted via Docker)
     * **Embeddings:** Hugging Face Inference API (`BAAI/bge-small-en-v1.5`)
-    * **LLM:** Groq (`Llama-3-8b-8192`)
+    * **LLM:** Groq (`Llama-3.1-8b-instant`)
     * **Database:** Supabase (PostgreSQL)
 
 ---
