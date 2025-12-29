@@ -1,0 +1,255 @@
+{
+  "name": "Ingestion Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://router.huggingface.co/hf-inference/models/BAAI/bge-small-en/pipeline/feature-extraction",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "huggingFaceApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "inputs",
+              "value": "={{ $json.chunk }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "embeddings"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        432,
+        64
+      ],
+      "id": "1af114d5-bcd2-45f6-80a9-2adf77354dc7",
+      "name": "Vector Embedding",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "7b7iJDJe1p0iOvuW",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "documentURL": "={{ $json.id }}",
+        "simple": false
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -32
+      ],
+      "id": "b24a0596-9597-473c-8979-ad05bd2beb15",
+      "name": "Document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GaC9gNSIxDEZQRJv",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFile",
+        "fileToWatch": {
+          "__rl": true,
+          "value": "1qQ9F71Ww0krciPV2vNKcLu_EI4YM2VwRAgcMcBZuHAM",
+          "mode": "list",
+          "cachedResultName": "Black Holes",
+          "cachedResultUrl": "https://docs.google.com/document/d/1qQ9F71Ww0krciPV2vNKcLu_EI4YM2VwRAgcMcBZuHAM/edit?usp=drivesdk"
+        }
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -32
+      ],
+      "id": "98ba0b4d-07e9-4bfd-b3eb-b1fe8770b067",
+      "name": "Drive",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "u7cXBUD8qikVTGsu",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let text = \"\";\n\n// Google Docs body content\nconst content = $json.body?.content || $json.content || [];\n\nfor (const block of content) {\n  if (!block.paragraph) continue;\n\n  for (const el of block.paragraph.elements || []) {\n    if (el.textRun?.content) {\n      text += el.textRun.content;\n    }\n  }\n}\n\n// Clean excessive newlines\ntext = text.replace(/\\n{2,}/g, \"\\n\").trim();\n\nreturn [\n  {\n    json: {\n      text\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -32
+      ],
+      "id": "31f8f900-4b3a-46bc-94ce-926e4426324e",
+      "name": "Flattening"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $json.text;\nconst chunkSize = 500;\nconst chunks = [];\n\nfor (let i = 0; i < text.length; i += chunkSize) {\n  chunks.push({\n    json: {\n      chunk: text.slice(i, i + chunkSize),\n      source: \"Google Doc\"\n    }\n  });\n}\n\nreturn chunks;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -32
+      ],
+      "id": "91d62296-c7a6-477e-bb77-1995aa87ad95",
+      "name": "Chunking"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        608,
+        -16
+      ],
+      "id": "742298b8-4f39-4889-9e07-81a9cbc01e58",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "tableId": "documents",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "content",
+              "fieldValue": "={{ $json.chunk }}"
+            },
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ $json.embeddings }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        816,
+        -16
+      ],
+      "id": "fa3bdf1a-1332-4e62-b1f1-109f95ac7a42",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "PyStuKRMPIGPdMym",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Document": {
+      "main": [
+        [
+          {
+            "node": "Flattening",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive": {
+      "main": [
+        [
+          {
+            "node": "Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flattening": {
+      "main": [
+        [
+          {
+            "node": "Chunking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunking": {
+      "main": [
+        [
+          {
+            "node": "Vector Embedding",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Embedding": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "81989f38-be49-447c-9408-35e69cf86fc8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ff413faa2359afe1256765b0d448d3fc8d313338aa3c8ea360fe71ae57193316"
+  },
+  "id": "6s8DHA6imfZRFvCp",
+  "tags": []
+}
